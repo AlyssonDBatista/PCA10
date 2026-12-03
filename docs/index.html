@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
-<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com; img-src 'self' data:; frame-src https://accounts.google.com/gsi/; connect-src 'self' https://accounts.google.com/gsi/ https://simuladopca10.alyssondbatista.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="strict-origin">
 <title>Simulado PCA-10</title>
 <meta name="description" content="Simulado não oficial da prova PCA-10 da ABAC: 50 questões sorteadas a cada tentativa, 120 minutos, nota ponderada por módulo, gabarito comentado e treino dos erros.">
 <meta name="theme-color" content="#F7F3EA" media="(prefers-color-scheme: light)">
@@ -431,13 +431,39 @@ const isObj=v=>v!==null&&typeof v=="object"&&!Array.isArray(v);
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 const getE=()=>{const e=get(KE,{});return isObj(e)?e:{}};
 const getH=()=>{const h=get(KH,[]);return Array.isArray(h)?h.filter(x=>isObj(x)&&Number.isFinite(x.t)&&Number.isFinite(+x.p)):[]};
-const errs=()=>Object.keys(getE()).filter(i=>BYID[i]);
+const errs=()=>Object.entries(getE()).filter(([i,v])=>v>0&&BYID[i]).map(([i])=>i);
 const $=s=>document.querySelector(s);
 const sh=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const L="ABCD";
 let S=null,T=null,confirmClear=false,confirmEnd=false;
 const save=()=>{if(S&&!S.res)put(KS,{mode:S.mode,lab:S.lab,i:S.i,end:S.end,l:S.l.map(it=>({id:it.q.id,o:it.o.map(o=>it.q[2].indexOf(o[0])),a:it.a}))})};
 const drop=()=>{try{localStorage.removeItem(KS)}catch(e){}};
+/* Login opcional com Google: só sincroniza histórico e erros. GCID é o Client ID (público, não é segredo);
+   vazio desliga o login. Precisa ser igual a GOOGLE_CLIENT_ID no wrangler.jsonc. */
+const GCID="";
+const API=location.hostname.endsWith(".github.io")?"https://simuladopca10.alyssondbatista.workers.dev":"";
+const KA="pca10_conta_v1";
+let acct=get(KA,null);if(!isObj(acct)||!/^[0-9a-f]{64}$/.test(acct.token||""))acct=null;
+let syncSt="",wantLogin=false,gisOn=false,syncQ=Promise.resolve();
+const unlink=()=>{acct=null;try{localStorage.removeItem(KA)}catch(e){}};
+async function call(path,method,body){
+  const r=await fetch(API+path,{method,headers:{"Content-Type":"application/json",...(acct?{Authorization:"Bearer "+acct.token}:{})},body:body&&JSON.stringify(body)});
+  const d=await r.json().catch(()=>({}));if(r.status==401&&path!="/api/login")unlink();if(!r.ok)throw new Error(d.erro||r.status);return d}
+const mH=(a,b)=>{const m=new Map();[...a,...b].forEach(x=>m.set(x.t+"|"+x.lab,x));return[...m.values()].sort((x,y)=>y.t-x.t).slice(0,50)};
+const mE=(a,b)=>{const o={...a};for(const k in b)if(!(k in o)||Math.abs(b[k])>Math.abs(o[k]))o[k]=b[k];return o};
+const sync=()=>syncQ=syncQ.then(async()=>{if(!acct)return;
+  try{const d=await call("/api/sync","POST",{hist:getH(),erros:getE()});
+    put(KH,mH(Array.isArray(d.hist)?d.hist:[],getH()));put(KE,mE(isObj(d.erros)?d.erros:{},getE()));syncSt=""}
+  catch(e){syncSt="falhou"}
+  if(!S)home()});
+function gLoad(){
+  if(window.google&&google.accounts)return gRender();if(gisOn)return;gisOn=true;
+  const s=document.createElement("script");s.src="https://accounts.google.com/gsi/client";s.async=true;
+  s.onload=()=>{google.accounts.id.initialize({client_id:GCID,callback:gDone,use_fedcm_for_button:true});gRender()};
+  s.onerror=()=>{gisOn=false;s.remove();syncSt="semgoogle";if(!S)home()};document.head.appendChild(s)}
+function gRender(){const el=$("#gbtn");if(el)google.accounts.id.renderButton(el,{theme:"outline",size:"large",text:"signin_with",shape:"pill",locale:"pt-BR"})}
+async function gDone(r){try{const d=await call("/api/login","POST",{credential:r.credential});acct={token:d.token};put(KA,acct);wantLogin=false;syncSt=""}catch(e){syncSt="falhou"}if(acct)sync();else if(!S)home()}
+async function logout(){try{await call("/api/logout","POST")}catch(e){}unlink();syncSt="";if(window.google&&google.accounts)google.accounts.id.disableAutoSelect();home()}
 function saved(){const v=get(KS,null);const okO=o=>Array.isArray(o)&&o.length==4&&new Set(o).size==4&&o.every(j=>Number.isInteger(j)&&j>=0&&j<4);
   if(!isObj(v)||!Array.isArray(v.l)||!["exam","mod","all","err"].includes(v.mode)||!Number.isFinite(v.end)||!Number.isInteger(v.i)||v.i<0||typeof v.lab!="string"||!v.l.every(x=>isObj(x)&&okO(x.o)&&(x.a===null||(Number.isInteger(x.a)&&x.a>=0&&x.a<4)))){if(v!==null)drop();return null}
   const l=v.l.filter(x=>BYID[x.id]).map(x=>{const q=BYID[x.id];return{q,o:x.o.map(j=>[q[2][j],j==0]),a:x.a}});if(l.length!=v.l.length||!l.length){drop();return null}return{...v,l}}
@@ -454,7 +480,10 @@ function home(){
   const H=getH(),E=errs();
   const hist=H.length?H.slice(0,5).map(h=>`<div class="row"><span>${fmtD(h.t)} · ${esc(h.lab)}</span><strong class="${h.m=='exam'?(h.ok?'okt':'not'):''}">${Number.isFinite(h.c)&&Number.isFinite(h.n)&&h.n?h.c+'/'+h.n+' · ':''}${esc(String(+h.p).replace('.',','))}%${h.m=='exam'?(h.ok?' · aprovado':' · reprovado'):''}</strong></div>`).join(""):`<p class="mut small">Nenhuma tentativa ainda. Faça uma prova ou um treino e o resultado aparece aqui.</p>`;
   const R0=saved(),ans=R0?R0.l.filter(x=>x.a!==null).length:0,left=R0&&R0.mode=="exam"?R0.end-Date.now():0;
-  const clear=confirmClear?`<div class="confirm"><span>Apagar o histórico, os erros e a prova em andamento salvos neste aparelho?</span><button class="btn-line" onclick="clearAll()">Apagar</button><button class="btn-quiet" onclick="confirmClear=false;home()">Cancelar</button></div>`:(H.length||E.length||R0?`<button class="btn-quiet" style="align-self:flex-start" onclick="confirmClear=true;home()">Apagar meu histórico</button>`:"");
+  const acc=!GCID?"":acct?`<div class="confirm small"><span>Conectado com Google: histórico e erros ficam salvos na sua conta.${syncSt=="falhou"?` <b class="not">Não foi possível sincronizar agora.</b>`:""}</span><button class="btn-quiet" onclick="logout()">Sair</button></div>`
+    :wantLogin?`<div class="stack" style="gap:6px"><div id="gbtn" style="min-height:44px"></div><p class="note">${syncSt=="semgoogle"?"Não foi possível carregar o login do Google. ":syncSt=="falhou"?"Não deu para entrar. Tente de novo. ":""}Guardamos só o histórico e os erros, sem e-mail nem nome.</p></div>`
+    :`<button class="btn-line" style="align-self:flex-start" onclick="wantLogin=true;home()">Entrar com Google</button><p class="note">Opcional: salva o histórico na sua conta para continuar em outro aparelho. Sem login, tudo fica só neste navegador.</p>`;
+  const clear=confirmClear?`<div class="confirm"><span>Apagar o histórico, os erros e a prova em andamento salvos neste aparelho${acct?" e na sua conta":""}?</span><button class="btn-line" onclick="clearAll()">Apagar</button><button class="btn-quiet" onclick="confirmClear=false;home()">Cancelar</button></div>`:(H.length||E.length||R0?`<button class="btn-quiet" style="align-self:flex-start" onclick="confirmClear=true;home()">Apagar meu histórico</button>`:"");
   const res=R0?`<section class="sheet resume"><div class="row"><h2>${R0.mode=="exam"?"Prova em andamento":"Treino em andamento"}</h2><span class="tiny mut">${esc(R0.lab)}</span></div>
     <p class="small">${ans} de ${R0.l.length} respondidas${R0.mode=="exam"?(left>0?` · restam ${fmtLeft(left)} de prova`:" · o tempo acabou: ao continuar, a prova é corrigida"):""}.</p>
     <div class="nav"><button class="btn" onclick="resume()">Continuar ${R0.mode=="exam"?"a prova":"o treino"}</button><button class="btn-quiet" onclick="discard()">Descartar</button></div></section>`:"";
@@ -473,15 +502,17 @@ function home(){
     <p class="note">No treino e na prova, o gabarito e as explicações aparecem só no final.</p>
   </section>
   <section class="sheet">
-    <div class="row" style="border:none;padding:0"><h2>Seu histórico</h2><span class="tiny mut">neste aparelho</span></div>
+    <div class="row" style="border:none;padding:0"><h2>Seu histórico</h2><span class="tiny mut">${acct?"na sua conta":"neste aparelho"}</span></div>
     ${hist}
     ${E.length?`<button class="btn-line" onclick="start('err')">Treinar as ${E.length} que você errou</button>`:""}
+    ${acc}
     ${clear}
   </section>
   <div class="warnbox"><b>Atenção às normas.</b> O edital PCA-10 (v3.1, 2023) cita a Circular BCB 3.432/2009, revogada em 1º/7/2024 pela Res. BCB 285. O simulado segue a regra vigente e mostra nas explicações onde as duas diferem.</div>
-  <p class="note">Material de estudo não oficial; o banco real da ABAC é confidencial. Cada questão mostra sua fonte no gabarito. Normas conferidas em 17/11/2026: Lei 11.795/2008, Res. BCB 285/2023 (com a Res. BCB 362/2023), Circular BCB 3.978/2020 (com a Res. BCB 591/2026), Lei 9.613/1998, CDC, LGPD e regras do FGTS divulgadas pela ABAC. O histórico fica só neste navegador: limpar os dados do navegador ou usar aba anônima apaga ou não salva.</p>`;
+  <p class="note">Material de estudo não oficial; o banco real da ABAC é confidencial. Cada questão mostra sua fonte no gabarito. Normas conferidas em 17/11/2026: Lei 11.795/2008, Res. BCB 285/2023 (com a Res. BCB 362/2023), Circular BCB 3.978/2020 (com a Res. BCB 591/2026), Lei 9.613/1998, CDC, LGPD e regras do FGTS divulgadas pela ABAC. O histórico fica só neste navegador, a menos que você entre com Google: limpar os dados do navegador ou usar aba anônima apaga ou não salva.</p>`;
+  if(wantLogin&&!acct&&GCID)gLoad();
 }
-function clearAll(){try{localStorage.removeItem(KH);localStorage.removeItem(KE);localStorage.removeItem(KS)}catch(e){}confirmClear=false;home()}
+async function clearAll(){confirmClear=false;if(acct){try{await call("/api/conta","DELETE")}catch(e){syncSt="falhou";return home()}unlink()}try{[KH,KE,KS].forEach(k=>localStorage.removeItem(k))}catch(e){}home()}
 
 function start(mode,k){
   let p=[],lab="";
@@ -530,9 +561,9 @@ function fin(){
   if(exam){let w=0,s=0;mods.forEach(([n,cc],k)=>{if(n){w+=W[k];s+=W[k]*cc/n;if(!cc)zero=true}});p=Math.round(s/w*1000)/10;ok=p>=70&&!zero}
   else p=Math.round(c/use.length*1000)/10;
   const E=getE();let added=0;
-  use.forEach(it=>{if(isOk(it))delete E[it.q.id];else{if(!E[it.q.id])added++;E[it.q.id]=Date.now()}});
+  use.forEach(it=>{if(isOk(it))E[it.q.id]=-Date.now();else{if(!(E[it.q.id]>0))added++;E[it.q.id]=Date.now()}});
   put(KE,E);
-  const H=getH();H.unshift({t:Date.now(),m:exam?"exam":"train",lab:S.lab,n:use.length,c,p,ok,mods});put(KH,H.slice(0,50));
+  const H=getH();H.unshift({t:Date.now(),m:exam?"exam":"train",lab:S.lab,n:use.length,c,p,ok,mods});put(KH,H.slice(0,50));sync();
   S.res={use,mods,c,p,ok,zero,added,exam};S.f=0;review(true);
 }
 function review(top){
@@ -568,6 +599,7 @@ document.addEventListener("keydown",e=>{
 });
 addEventListener("beforeunload",e=>{if(S&&!S.res&&S.mode=="exam"){e.preventDefault();e.returnValue=""}});
 try{home()}catch(e){try{[KH,KE,KS].forEach(k=>localStorage.removeItem(k))}catch(_){}S=null;home()}
+if(acct)sync();
 </script>
 </body>
 </html>
