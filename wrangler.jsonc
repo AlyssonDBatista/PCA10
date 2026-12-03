@@ -19,6 +19,6 @@
   "vars": {
     // Client ID do Google (público, não é segredo). Vazio = login desligado.
     // Precisa ser igual à constante GCID em docs/index.html.
-    "GOOGLE_CLIENT_ID": ""
+    "GOOGLE_CLIENT_ID": "624903641525-ojt4okc8083g53d3o0rg0l8nfo1c4bqq.apps.googleusercontent.com"
   }
 }

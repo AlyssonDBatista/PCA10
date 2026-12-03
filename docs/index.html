@@ -440,7 +440,7 @@ const save=()=>{if(S&&!S.res)put(KS,{mode:S.mode,lab:S.lab,i:S.i,end:S.end,l:S.l
 const drop=()=>{try{localStorage.removeItem(KS)}catch(e){}};
 /* Login opcional com Google: só sincroniza histórico e erros. GCID é o Client ID (público, não é segredo);
    vazio desliga o login. Precisa ser igual a GOOGLE_CLIENT_ID no wrangler.jsonc. */
-const GCID="";
+const GCID="624903641525-ojt4okc8083g53d3o0rg0l8nfo1c4bqq.apps.googleusercontent.com";
 const API=location.hostname.endsWith(".github.io")?"https://simuladopca10.alyssondbatista.workers.dev":"";
 const KA="pca10_conta_v1";
 let acct=get(KA,null);if(!isObj(acct)||!/^[0-9a-f]{64}$/.test(acct.token||""))acct=null;
