@@ -509,7 +509,7 @@ function home(){
     ${clear}
   </section>
   <div class="warnbox"><b>Atenção às normas.</b> O edital PCA-10 (v3.1, 2023) cita a Circular BCB 3.432/2009, revogada em 1º/7/2024 pela Res. BCB 285. O simulado segue a regra vigente e mostra nas explicações onde as duas diferem.</div>
-  <p class="note">Material de estudo não oficial; o banco real da ABAC é confidencial. Cada questão mostra sua fonte no gabarito. Normas conferidas em 17/11/2026: Lei 11.795/2008, Res. BCB 285/2023 (com a Res. BCB 362/2023), Circular BCB 3.978/2020 (com a Res. BCB 591/2026), Lei 9.613/1998, CDC, LGPD e regras do FGTS divulgadas pela ABAC. O histórico fica só neste navegador, a menos que você entre com Google: limpar os dados do navegador ou usar aba anônima apaga ou não salva.</p>`;
+  <p class="note">Material de estudo não oficial; o banco real da ABAC é confidencial. Cada questão mostra sua fonte no gabarito. Normas conferidas em 17/11/2026: Lei 11.795/2008, Res. BCB 285/2023 (com a Res. BCB 362/2023), Circular BCB 3.978/2020 (com a Res. BCB 591/2026), Lei 9.613/1998, CDC, LGPD e regras do FGTS divulgadas pela ABAC. O histórico fica só neste navegador, a menos que você entre com Google: limpar os dados do navegador ou usar aba anônima apaga ou não salva. <a href="privacidade.html" style="color:inherit">Política de privacidade</a>.</p>`;
   if(wantLogin&&!acct&&GCID)gLoad();
 }
 async function clearAll(){confirmClear=false;if(acct){try{await call("/api/conta","DELETE")}catch(e){syncSt="falhou";return home()}unlink()}try{[KH,KE,KS].forEach(k=>localStorage.removeItem(k))}catch(e){}home()}
